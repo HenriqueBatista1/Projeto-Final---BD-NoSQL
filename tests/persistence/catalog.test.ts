@@ -17,6 +17,7 @@ type FindCall = {
   filter: unknown;
   options: unknown;
   limit?: number;
+  sort?: unknown;
 };
 
 function catalogFake(options: {
@@ -37,6 +38,10 @@ function catalogFake(options: {
       const call: FindCall = { filter, options: findOptions };
       calls.finds.push(call);
       const cursor = {
+        sort(value: unknown) {
+          call.sort = value;
+          return cursor;
+        },
         limit(value: number) {
           call.limit = value;
           return cursor;
@@ -96,6 +101,40 @@ test("catalog lists products with an optional category filter", async () => {
 
   await repository.list();
   assert.deepEqual(fake.calls.finds[1]?.filter, {});
+});
+
+test("catalog text search trims query, combines category, and sorts by text score", async () => {
+  const fake = catalogFake();
+  const repository = new CatalogRepository(fake.client);
+
+  assert.equal(typeof repository.search, "function");
+  await repository.search("  silver ring  ", "jewelery");
+  await repository.search("silver");
+
+  assert.deepEqual(fake.calls.finds[0]?.filter, {
+    $text: { $search: "silver ring" },
+    category: "jewelery",
+  });
+  assert.deepEqual(fake.calls.finds[0]?.sort, {
+    score: { $meta: "textScore" },
+  });
+  assert.deepEqual(fake.calls.finds[1]?.filter, {
+    $text: { $search: "silver" },
+  });
+  assert.deepEqual(fake.calls.finds[1]?.sort, {
+    score: { $meta: "textScore" },
+  });
+});
+
+test("catalog text search falls back to category listing for whitespace-only query", async () => {
+  const fake = catalogFake();
+  const repository = new CatalogRepository(fake.client);
+
+  assert.equal(typeof repository.search, "function");
+  await repository.search("  \t ", "jewelery");
+
+  assert.deepEqual(fake.calls.finds[0]?.filter, { category: "jewelery" });
+  assert.equal(fake.calls.finds[0]?.sort, undefined);
 });
 
 test("catalog finds products by external identifiers and lists categories", async () => {

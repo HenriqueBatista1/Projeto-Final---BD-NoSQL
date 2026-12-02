@@ -10,6 +10,7 @@ import type {
 
 export interface CatalogRepository {
   list(category?: string): Promise<ProductRecord[]>;
+  search(query: string, category?: string): Promise<ProductRecord[]>;
   findByExternalIds(ids: number[]): Promise<ProductRecord[]>;
   findByExternalId(id: number): Promise<ProductRecord | null>;
   listCategories(): Promise<string[]>;

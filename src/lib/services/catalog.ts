@@ -29,6 +29,17 @@ export class CatalogService {
     return this.hydrateStock(await this.catalog.list(category));
   }
 
+  async search(query: string, category?: string): Promise<Product[]> {
+    const trimmedQuery = query.trim();
+    if (!trimmedQuery) {
+      return this.list(category);
+    }
+
+    return this.hydrateStock(
+      await this.catalog.search(trimmedQuery, category),
+    );
+  }
+
   async findByExternalId(id: number): Promise<Product | null> {
     const product = await this.catalog.findByExternalId(id);
     if (!product) {
