@@ -7,6 +7,7 @@ import { SearchBar } from "@/components/catalog/search-bar";
 
 type StorePageProps = {
   searchParams: Promise<{
+    q?: string;
     category?: string;
   }>;
 };
@@ -19,15 +20,16 @@ function getCatalogService() {
 }
 
 export default async function StorePage({ searchParams }: StorePageProps) {
-  // 1. Lê a categoria selecionada na URL (se houver)
-  const { category } = await searchParams;
+  const { category, q = "" } = await searchParams;
 
   const catalogService = getCatalogService();
+  const productsPromise = q.trim()
+    ? catalogService.search(q, category)
+    : catalogService.list(category);
 
-  // 2. Busca paralela: categorias distintas e lista de produtos com estoque
   const [categories, products] = await Promise.all([
     catalogService.listCategories(),
-    catalogService.list(category),
+    productsPromise,
   ]);
 
   return (
@@ -43,14 +45,14 @@ export default async function StorePage({ searchParams }: StorePageProps) {
             )}
           </h1>
         </div>
-        {/* Aqui está a barra de busca! */}
-        <SearchBar />
+        <SearchBar initialQuery={q} selectedCategory={category} />
       </div>
 
       {/* Barra de Filtro de Categorias */}
       <CategoryFilter
         categories={categories}
         selectedCategory={category}
+        searchQuery={q}
       />
 
       {/* Grade de Produtos */}

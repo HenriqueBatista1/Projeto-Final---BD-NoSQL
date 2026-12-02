@@ -31,6 +31,7 @@ const PRODUCTS: ProductRecord[] = [
 function catalogFake(products = PRODUCTS) {
   const calls = {
     lists: [] as Array<string | undefined>,
+    searches: [] as Array<{ query: string; category?: string }>,
     details: [] as number[],
     categories: 0,
     suggestions: [] as string[],
@@ -45,6 +46,10 @@ function catalogFake(products = PRODUCTS) {
   const repository: CatalogRepository = {
     async list(category?: string) {
       calls.lists.push(category);
+      return products;
+    },
+    async search(query: string, category?: string) {
+      calls.searches.push({ query, category });
       return products;
     },
     async findByExternalIds(ids: number[]) {
@@ -100,6 +105,51 @@ test("catalog service avoids inventory reads for an empty catalog", async () => 
   const service = new CatalogService(catalog.repository, inventory.repository);
 
   assert.deepEqual(await service.list(), []);
+  assert.deepEqual(inventory.calls, []);
+});
+
+test("catalog service searches trimmed text and hydrates stock in one batch", async () => {
+  const catalog = catalogFake();
+  const inventory = inventoryFake(new Map([[9, 7], [3, 2]]));
+  const service = new CatalogService(catalog.repository, inventory.repository);
+
+  assert.equal(typeof service.search, "function");
+  const products = await service.search("  nine  ", "test");
+
+  assert.deepEqual(catalog.calls.searches, [{ query: "nine", category: "test" }]);
+  assert.deepEqual(catalog.calls.lists, []);
+  assert.deepEqual(inventory.calls, [[9, 3]]);
+  assert.deepEqual(products.map(({ externalId, stock }) => ({ externalId, stock })), [
+    { externalId: 9, stock: 7 },
+    { externalId: 3, stock: 2 },
+  ]);
+});
+
+test("catalog service falls back to category listing for blank text", async () => {
+  const catalog = catalogFake();
+  const inventory = inventoryFake(new Map([[9, 7], [3, 2]]));
+  const service = new CatalogService(catalog.repository, inventory.repository);
+
+  assert.equal(typeof service.search, "function");
+  await service.search(" \t ", "test");
+
+  assert.deepEqual(catalog.calls.searches, []);
+  assert.deepEqual(catalog.calls.lists, ["test"]);
+  assert.deepEqual(inventory.calls, [[9, 3]]);
+});
+
+test("catalog service skips stock lookup when text search returns no products", async () => {
+  const catalog = catalogFake([]);
+  const inventory = inventoryFake(new Map());
+  const service = new CatalogService(catalog.repository, inventory.repository);
+
+  assert.equal(typeof service.search, "function");
+  assert.deepEqual(await service.search("absent"), []);
+
+  assert.deepEqual(catalog.calls.searches, [{
+    query: "absent",
+    category: undefined,
+  }]);
   assert.deepEqual(inventory.calls, []);
 });
 

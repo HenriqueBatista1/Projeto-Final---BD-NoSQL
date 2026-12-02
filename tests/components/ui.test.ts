@@ -8,6 +8,8 @@ import { Drawer } from "../../src/components/ui/drawer";
 import { Input } from "../../src/components/ui/input";
 import { Navbar } from "../../src/components/ui/navbar";
 import { StockBadge } from "../../src/components/ui/stock-badge";
+import { CategoryFilter } from "../../src/components/catalog/category-filter";
+import { SearchBar } from "../../src/components/catalog/search-bar";
 
 test("core controls render their accessible attributes", () => {
   const button = renderToStaticMarkup(
@@ -75,4 +77,50 @@ test("navbar links to order history and presents logout", () => {
   assert.match(markup, /Meus Pedidos/);
   assert.match(markup, /Olá, Ana/);
   assert.match(markup, />Sair<\/button>/);
+});
+
+test("catalog search form and category links retain URL filters", () => {
+  const search = renderToStaticMarkup(
+    createElement(SearchBar, {
+      initialQuery: "silver ring",
+      selectedCategory: "jewelery",
+    }),
+  );
+  const categories = renderToStaticMarkup(
+    createElement(CategoryFilter, {
+      categories: ["jewelery", "electronics"],
+      selectedCategory: "jewelery",
+      searchQuery: "silver ring",
+    }),
+  );
+  const allCategories = renderToStaticMarkup(
+    createElement(CategoryFilter, {
+      categories: ["jewelery"],
+      searchQuery: "silver ring",
+    }),
+  );
+
+  assert.match(search, /<form[^>]*action="\/"[^>]*method="get"/);
+  assert.match(search, /name="q"/);
+  assert.match(search, /value="silver ring"/);
+  assert.match(search, /name="category" value="jewelery"/);
+  assert.match(search, /href="\/\?category=jewelery"/);
+  assert.match(categories, /href="\/\?q=silver%20ring"/);
+  assert.doesNotMatch(
+    categories,
+    /href="\/\?category=jewelery&amp;q=silver%20ring"/,
+  );
+  assert.match(
+    categories,
+    /<span aria-current="page" class="[^"]*bg-indigo-600 text-white shadow-sm">jewelery<\/span>/,
+  );
+  assert.match(
+    categories,
+    /href="\/\?category=electronics&amp;q=silver%20ring"/,
+  );
+  assert.doesNotMatch(allCategories, /href="\/\?q=silver%20ring"/);
+  assert.match(
+    allCategories,
+    /<span aria-current="page" class="[^"]*bg-indigo-600 text-white shadow-sm">Todos<\/span>/,
+  );
 });

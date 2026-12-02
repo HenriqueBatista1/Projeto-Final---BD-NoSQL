@@ -52,6 +52,24 @@ export class CatalogRepository implements CatalogRepositoryContract {
     return documents.map(toProduct);
   }
 
+  async search(query: string, category?: string): Promise<ProductRecord[]> {
+    const trimmedQuery = query.trim();
+    if (!trimmedQuery) {
+      return this.list(category);
+    }
+
+    const collection = await this.products();
+    const filter = {
+      $text: { $search: trimmedQuery },
+      ...(category ? { category } : {}),
+    };
+    const documents = await collection
+      .find(filter)
+      .sort({ score: { $meta: "textScore" } })
+      .toArray();
+    return documents.map(toProduct);
+  }
+
   async findByExternalIds(ids: number[]): Promise<ProductRecord[]> {
     const collection = await this.products();
     const documents = await collection
