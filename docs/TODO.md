@@ -272,13 +272,13 @@ Repositórios devem **aceitar o cliente por injeção** (padrão com fallback pa
 - Configurar `POSTGRES_URL`, `MONGODB_URI`, `REDIS_URL` no painel; documentar pooler em modo session e Network Access do Atlas liberado para IPs da Vercel; manter projeto Supabase ativo antes das demo.
 - **Critérios:** build e smoke test na URL pública; nenhuma credencial no repositório.
 
-### [ ] F2. Guia de apresentação local (WSL2) — *depende de E2, F1*
+### [X] F2. Guia de apresentação local (WSL2) — *depende de E2*
 
 - **Arquivos:** `docs/DEMO.md`.
-- Passo a passo: subir `.env.local`, aplicar `init.sql`, `npm run seed`, `npm run dev`, abrir duas abas para demonstrar concorrência. Alternativa serverless documentada para tráfego baixo.
+- Passo a passo: configurar `.env.local`, aplicar `init.sql`, executar `npm run seed` e `npm run dev`, abrir duas sessões para demonstrar concorrência. Alternativa serverless para tráfego baixo referenciada em `docs/DEPLOY.md`; não exige concluir F1.
 - **Critérios:** outra pessoa consegue reproduzir a demo seguindo apenas o guia.
 
-### [ ] F3. README raiz — *depende de A1–A4*
+### [X] F3. README raiz — *depende de A1–A4*
 
 - **Arquivos:** `README.md`.
 - Visão geral, stack, links para `ARCHITECTURE.md`, `TODO.md`, `ENVIRONMENT.md`, `DEMO.md`, comandos e status do projeto.
@@ -370,7 +370,6 @@ flowchart TD
     B3 --> E2
     E1 --> E3
     E2 --> F2
-    F1 --> F2
 
     classDef fund fill:#e8f0ff,stroke:#3b6fc4,color:#12233d;
     classDef repo fill:#e6f7ee,stroke:#2f8f5b,color:#123322;
@@ -395,6 +394,8 @@ flowchart TD
 
 **Caminho crítico:** `B1/B2/B3/B4 → C3/C4 → C6 → D4 → D5`. É a cadeia mais longa; priorize esses pacotes na escalação. `A1 → D1` entra em paralelo e alimenta o mesmo caminho em D4.
 
+**Entrega:** F2 depende do teste E2 e cobre a apresentação local; não depende do deploy F1. F1 permanece em baixa prioridade e não foi executado.
+
 **Onda de execução** (linhas de uma mesma onda podem rodar em branches simultâneos):
 
 | Onda | Pacotes                         | Observação                                                                            |
@@ -402,7 +403,6 @@ flowchart TD
 | 0    | A1, A2, A3, A4, B1, B2, B3, B4, DEC | Raízes e contratos compartilhados; B4 foi acrescentado para suportar C4. |
 | 1    | C1, C2, C3, C4, C5, D1          | D1 só espera A1; C* usa os contratos mesmo com B* em andamento.                        |
 | 2    | C6, E1, E2, F3                  | C6 é o gargalo de integração; E1 acompanha os serviços.                             |
-| 3    | D2, D3, D4, D6, E3              | Telas em paralelo, cada uma dona da sua pasta.                                          |
+| 3    | D2, D3, D4, D6, E3, F2           | Telas em paralelo; F2 pode avançar após E2 sem aguardar F1.                              |
 | 4    | D5                              | Precisa de C3, C6 e do drawer D4.                                                       |
 | 5    | F1                              | Deploy fica em baixa prioridade.                                                        |
-| 6    | F2                              | Guia final, após concorrência e deploy estarem provados.                              |
