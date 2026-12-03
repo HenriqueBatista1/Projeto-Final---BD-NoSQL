@@ -8,7 +8,10 @@ import { Drawer } from "../../src/components/ui/drawer";
 import { Input } from "../../src/components/ui/input";
 import { Navbar } from "../../src/components/ui/navbar";
 import { StockBadge } from "../../src/components/ui/stock-badge";
-import { CategoryFilter } from "../../src/components/catalog/category-filter";
+import {
+  CategoryFilter,
+  formatCategoryLabel,
+} from "../../src/components/catalog/category-filter";
 import { SearchBar } from "../../src/components/catalog/search-bar";
 
 test("core controls render their accessible attributes", () => {
@@ -126,6 +129,9 @@ test("catalog search form and category links retain URL filters", () => {
 });
 
 test("category filter translates known labels and preserves raw categories", () => {
+  assert.equal(formatCategoryLabel("men's clothing"), "Moda Masculina");
+  assert.equal(formatCategoryLabel("new category"), "New category");
+
   const knownCategories = renderToStaticMarkup(
     createElement(CategoryFilter, {
       categories: [
