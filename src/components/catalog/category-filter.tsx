@@ -1,5 +1,3 @@
-"use client";
-
 import Link from "next/link";
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -15,7 +13,7 @@ type CategoryFilterProps = {
   searchQuery?: string;
 };
 
-function formatCategoryLabel(category: string) {
+export function formatCategoryLabel(category: string) {
   const label = CATEGORY_LABELS[category.trim().toLowerCase()];
   return label ?? `${category.charAt(0).toUpperCase()}${category.slice(1)}`;
 }

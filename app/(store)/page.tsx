@@ -2,7 +2,10 @@ import { CatalogService } from "@/lib/services/catalog";
 import { CatalogRepository } from "@/lib/repositories/catalog";
 import { OrderAndInventoryRepository } from "@/lib/repositories/orders-inventory";
 import { ProductCard } from "@/components/catalog/product-card";
-import { CategoryFilter } from "@/components/catalog/category-filter";
+import {
+  CategoryFilter,
+  formatCategoryLabel,
+} from "@/components/catalog/category-filter";
 import { SearchBar } from "@/components/catalog/search-bar";
 
 type StorePageProps = {
@@ -38,11 +41,7 @@ export default async function StorePage({ searchParams }: StorePageProps) {
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
-            {category ? (
-              <span className="capitalize">{category}</span>
-            ) : (
-              "Nosso Catálogo"
-            )}
+            {category ? formatCategoryLabel(category) : "Nosso Catálogo"}
           </h1>
         </div>
         <SearchBar initialQuery={q} selectedCategory={category} />
