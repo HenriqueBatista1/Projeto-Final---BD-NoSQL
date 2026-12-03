@@ -2,11 +2,23 @@
 
 import Link from "next/link";
 
+const CATEGORY_LABELS: Record<string, string> = {
+  electronics: "Eletrônicos",
+  jewelery: "Joias",
+  "men's clothing": "Moda Masculina",
+  "women's clothing": "Moda Feminina",
+};
+
 type CategoryFilterProps = {
   categories: string[];
   selectedCategory?: string;
   searchQuery?: string;
 };
+
+function formatCategoryLabel(category: string) {
+  const label = CATEGORY_LABELS[category.trim().toLowerCase()];
+  return label ?? `${category.charAt(0).toUpperCase()}${category.slice(1)}`;
+}
 
 export function CategoryFilter({
   categories,
@@ -44,7 +56,7 @@ export function CategoryFilter({
             aria-current="page"
             className={selectedClassName}
           >
-            {category}
+            {formatCategoryLabel(category)}
           </span>
         ) : (
           <Link
@@ -52,7 +64,7 @@ export function CategoryFilter({
             href={`/?category=${encodeURIComponent(category)}${queryParam}`}
             className={unselectedClassName}
           >
-            {category}
+            {formatCategoryLabel(category)}
           </Link>
         );
       })}
