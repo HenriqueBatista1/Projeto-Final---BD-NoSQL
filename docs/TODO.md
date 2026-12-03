@@ -54,6 +54,7 @@ export type Order = {
 // src/lib/repositories/catalog.ts
 interface CatalogRepository {
   list(category?: string): Promise<ProductRecord[]>;
+  search(query: string, category?: string): Promise<ProductRecord[]>;
   findByExternalIds(ids: number[]): Promise<ProductRecord[]>;
   findByExternalId(id: number): Promise<ProductRecord | null>;
   listCategories(): Promise<string[]>;
@@ -129,7 +130,7 @@ Repositórios devem **aceitar o cliente por injeção** (padrão com fallback pa
 ### [X] B1. `CatalogRepository` — MongoDB — *concluído*
 
 - **Arquivos:** `src/lib/repositories/catalog.ts`, `tests/persistence/catalog.test.ts`.
-- Implementar os 5 métodos do contrato. Mapeamento `id → externalId`, mantendo **exatamente** os campos reais da FakeStoreAPI (nada de `attributes` inventados).
+- Implementar os 6 métodos do contrato. `search` usa o índice de texto MongoDB (`$text`) e ordena por relevância, aceitando filtro de categoria; consulta vazia lista os produtos. Mapeamento `id → externalId`, mantendo **exatamente** os campos reais da FakeStoreAPI (nada de `attributes` inventados).
 - `suggest`: guard clause para `trim().length < 2`, escape de metacaracteres regex, projeção leve, `limit(5)`, `$options: "i"`.
 - **Critérios:** testes com fake de collection cobrem filtro por categoria, sanitização da busca, projeção e limite; typecheck passa.
 
@@ -163,7 +164,7 @@ Repositórios devem **aceitar o cliente por injeção** (padrão com fallback pa
 ### [X] C1. `CatalogService` — composição Mongo + PostgreSQL — *concluído*
 
 - **Arquivos:** `src/lib/services/catalog.ts`, `tests/services/catalog.test.ts`.
-- Busca no Mongo, extrai `externalId[]`, busca estoques em lote no Postgres e injeta `stock` em cada produto em `O(N)`. Reexportar `suggest` com a guard clause já aplicada no repositório.
+- Lista e busca no Mongo (a busca textual usa o índice `$text`); extrai `externalId[]`, busca estoques em lote no Postgres e injeta `stock` em cada produto em `O(N)`. Reexportar `suggest` com a guard clause já aplicada no repositório.
 - **Critérios:** teste prova uma única chamada de `stocksFor` com N produtos e `stock` correto em cada item.
 
 ### [X] C2. `CartService` — hidratação do carrinho — *concluído*
@@ -218,7 +219,7 @@ Repositórios devem **aceitar o cliente por injeção** (padrão com fallback pa
 ### [X] D3. Catálogo, filtros e autocomplete — *concluído*
 
 - **Arquivos:** `app/(store)/page.tsx`, `src/components/catalog/product-card.tsx`, `src/components/catalog/category-filter.tsx`, `src/components/catalog/search-bar.tsx`.
-- Vitrine com `stock`, filtro por categoria via `distinct`, busca com debounce ~300ms e até 5 sugestões; badge "sem estoque"; clique na sugestão rola suavemente até o produto.
+- Vitrine com `stock`, filtro por categoria (opções obtidas via `distinct`) e busca textual do catálogo com o índice `$text` (incluindo filtro por categoria); autocomplete separado com debounce ~300ms e até 5 sugestões; badge "sem estoque"; clique na sugestão rola suavemente até o produto.
 - **Critérios:** nenhuma sugestão para menos de 2 caracteres; nenhuma query N+1; preço vem do servidor.
 
 ### [X] D4. Drawer do carrinho — *concluído*
@@ -260,12 +261,6 @@ Repositórios devem **aceitar o cliente por injeção** (padrão com fallback pa
 - **Arquivos:** `tests/integration/**`, `docs/TESTING.md`.
 - Validar seed idempotente (rodar 2x), índices do Mongo, trigger de auditoria e fluxo completo de pedido. Tudo guardado por env flag para não quebrar o default suite.
 - **Critérios:** `npm test` continua passando sem rede; com `RUN_LIVE_TESTS=1` os testes integrados passam.
-
-### [ ] E4. E2E com Playwright — *depende de D2–D6*
-
-- **Arquivos:** `playwright.config.ts`, `tests/e2e/**`.
-- Jornadas: login rápido → buscar produto → adicionar ao carrinho → checkout → histórico; e jornada de estoque insuficiente. Usar `npm run test:e2e` (dependência já declarada no A1).
-- **Critérios:** ambas as jornadas passam em `npm run dev` com dados semeados.
 
 ---
 
@@ -374,11 +369,6 @@ flowchart TD
     C3 --> E2
     B3 --> E2
     E1 --> E3
-    D2 --> E4
-    D3 --> E4
-    D4 --> E4
-    D5 --> E4
-    D6 --> E4
     E2 --> F2
     F1 --> F2
 
@@ -393,7 +383,7 @@ flowchart TD
     class B1,B2,B3,B4 repo;
     class C1,C2,C3,C4,C5,C6 svc;
     class D1,D2,D3,D4,D5,D6 ui;
-    class E1,E2,E3,E4 qa;
+    class E1,E2,E3 qa;
     class F1,F2,F3 ops;
 ```
 
@@ -403,7 +393,7 @@ flowchart TD
 - **Aresta tracejada:** dependência de contrato ou acompanhamento. O trabalho **pode começar antes** do merge (use as assinaturas da seção [Contratos compartilhados](#contratos-compartilhados)); só a integração final espera.
 - **`DEC`** acompanha decisões documentais remanescentes. As decisões que bloqueavam C3/D5 já foram resolvidas; apenas a política de remoção do seed Mongo continua aberta e não bloqueia o DAG atual.
 
-**Caminho crítico:** `B1/B2/B3/B4 → C3/C4 → C6 → D4 → D5 → E4`. É a cadeia mais longa; priorize esses pacotes na escalação. `A1 → D1` entra em paralelo e alimenta o mesmo caminho em D4.
+**Caminho crítico:** `B1/B2/B3/B4 → C3/C4 → C6 → D4 → D5`. É a cadeia mais longa; priorize esses pacotes na escalação. `A1 → D1` entra em paralelo e alimenta o mesmo caminho em D4.
 
 **Onda de execução** (linhas de uma mesma onda podem rodar em branches simultâneos):
 
@@ -414,5 +404,5 @@ flowchart TD
 | 2    | C6, E1, E2, F3                  | C6 é o gargalo de integração; E1 acompanha os serviços.                             |
 | 3    | D2, D3, D4, D6, E3              | Telas em paralelo, cada uma dona da sua pasta.                                          |
 | 4    | D5                              | Precisa de C3, C6 e do drawer D4.                                                       |
-| 5    | E4, F1                          | Valida as jornadas completas; deploy fica em baixa prioridade.                          |
+| 5    | F1                              | Deploy fica em baixa prioridade.                                                        |
 | 6    | F2                              | Guia final, após concorrência e deploy estarem provados.                              |

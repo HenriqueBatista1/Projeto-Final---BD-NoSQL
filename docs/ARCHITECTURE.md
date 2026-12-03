@@ -112,6 +112,14 @@ db.products.createIndex({ title: "text", description: "text", category: "text" }
 
 * **Detalhe do Produto:** `db.products.findOne({ external_id: Number(id) })`
 
+* **Busca textual no catálogo:** `CatalogRepository.search()` usa o índice de texto nos campos `title`, `description` e `category`. Aplica `$text: { $search: query.trim() }`, combina o filtro de categoria quando informado e ordena por `textScore`; uma consulta vazia retorna à listagem.
+
+  ```
+  db.products
+    .find({ $text: { $search: query.trim() }, ...(category ? { category } : {}) })
+    .sort({ score: { $meta: "textScore" } });
+  ```
+
 * **Autocomplete na Barra de Pesquisa (Debounce \~300ms no Front-end):**
 
   * **Guard Clause:** Ignorar consultas vazias ou com `query.trim().length < 2` antes de consultar o banco.
@@ -445,7 +453,7 @@ Esta seção é um índice prático: para cada coisa que o usuário faz (ou que 
 | Entrar — `app/login/login-form.tsx:13` → `loginAction` | PostgreSQL (`users`) + Redis (`session:*`) | `app/actions/auth.ts:58` → `services/auth.ts:78` → `repositories/users.ts:58` → `repositories/cart-session.ts:89` |
 | Criar conta — `app/cadastro/register-form.tsx:9` → `registerAction` | PostgreSQL (`users`) | `app/actions/auth.ts:22` → `services/auth.ts:60` → `repositories/users.ts:42` |
 | Sair — `app/(store)/store-navbar.tsx:10` → `logoutAction` | Redis (`session:*`) | `app/actions/auth.ts:111` → `services/auth.ts:113` → `repositories/cart-session.ts:116` |
-| Vitrine e filtro por categoria — Server Component | MongoDB (`products`) + PostgreSQL (`inventory`) | `app/(store)/page.tsx:21` → `services/catalog.ts:28` → `repositories/catalog.ts:49,69` + `repositories/orders-inventory.ts:75` |
+| Vitrine, busca textual e filtro por categoria — Server Component | MongoDB (`products`) + PostgreSQL (`inventory`) | `app/(store)/page.tsx:22-28` → `services/catalog.ts:28,32` → `repositories/catalog.ts:49,55,69` + `repositories/orders-inventory.ts:75` |
 | Sugestões da busca — `src/components/catalog/search-bar.tsx:32` → `suggestProductsAction` | MongoDB (`products`) | `app/actions/catalog.ts:12` → `services/catalog.ts:46` → `repositories/catalog.ts:74` |
 | Abrir/hidratar carrinho — `src/components/cart/cart-context.tsx:39` → `getCartAction` | Redis (`cart:*`) + MongoDB + PostgreSQL | `app/actions/cart.ts:13` → `services/cart.ts:56` → `repositories/cart-session.ts:39`, `catalog.ts:55`, `orders-inventory.ts:75` |
 | Adicionar / incrementar — `src/components/catalog/product-card.tsx:70` e `cart-drawer.tsx:104` | Redis (`cart:*`) + MongoDB (validação) | `app/actions/cart.ts:33` → `services/cart.ts:37` → `repositories/cart-session.ts:60` |
@@ -485,13 +493,13 @@ Esta seção é um índice prático: para cada coisa que o usuário faz (ou que 
 3. `services/catalog.ts:13-26` extrai os `externalId`s, chama **uma única** query no **PostgreSQL** via `stocksFor()` (`repositories/orders-inventory.ts:75-87`: `WHERE external_product_id = ANY($1::int[])`) e injeta `stock` em cada produto em memória — sem N+1. Estoque ausente vira `0`.
 4. `ProductCard` (`src/components/catalog/product-card.tsx:16,67-74`) desabilita "Adicionar" quando `stock <= 0`.
 
-#### E. Quando o usuário digita na busca (sugestões)
+#### E. Quando o usuário busca no catálogo ou digita na busca (sugestões)
 
-1. `SearchBar` (`src/components/catalog/search-bar.tsx:32-61`) aplica debounce de 300 ms e não chama nada com menos de 2 caracteres.
-2. `suggestProductsAction` (`app/actions/catalog.ts:12-32`) revalida com `suggestProductsSchema` (`src/lib/action-schemas.ts:25-28`) e devolve `[]` sem consultar nada se a entrada for curta.
-3. `repositories/catalog.ts:74-99` busca no **MongoDB** com `{ title: { $regex: safeQuery, $options: "i" } }` — é regex parcial, **não** é o *autocomplete* do Atlas Search. Metacaracteres são escapados em `:80`, a projeção traz só `external_id`, `title`, `price`, `image` e o cursor usa `.limit(5)`.
-4. O clique em uma sugestão (`search-bar.tsx:63-74`) preenche o input com o título e faz scroll até `#product-<externalId>`; ele **não filtra** a grade de produtos.
-5. O índice de texto criado no seed (`scripts/seed.ts:165-168`) não é usado por essa query — `$regex` não se beneficia de índice `$text`.
+1. Ao enviar o formulário `SearchBar` (`src/components/catalog/search-bar.tsx:100-107`), o parâmetro `q` chega a `app/(store)/page.tsx:22-28`; quando não está vazio, a página chama `CatalogService.search()` em vez da listagem simples.
+2. `services/catalog.ts:32-40` delega ao repositório, que consulta o **MongoDB** usando o índice de texto criado no seed (`scripts/seed.ts:165-168`): `$text: { $search: trimmedQuery }`, filtro de categoria opcional e ordenação por `textScore` (`repositories/catalog.ts:55-68`). A busca abrange `title`, `description` e `category`; o serviço hidrata o estoque no **PostgreSQL** como na listagem.
+3. O autocomplete é separado da busca submetida: `SearchBar` (`src/components/catalog/search-bar.tsx:32-61`) aplica debounce de 300 ms e não pede sugestões com menos de 2 caracteres. `suggestProductsAction` (`app/actions/catalog.ts:12-32`) revalida a entrada e devolve `[]` se for curta.
+4. `repositories/catalog.ts:74-99` busca sugestões no **MongoDB** com `{ title: { $regex: safeQuery, $options: "i" } }`: uma regex parcial, não a busca textual `$text`. Metacaracteres são escapados em `:80`, a projeção traz só `external_id`, `title`, `price`, `image` e o cursor usa `.limit(5)`.
+5. O clique em uma sugestão (`search-bar.tsx:63-74`) preenche o input com o título e faz scroll até `#product-<externalId>`; não submete o formulário nem filtra a grade por si só. O índice `$text` é usado pela busca do catálogo quando o formulário é submetido.
 
 #### F. Quando o carrinho é aberto ou alterado
 
