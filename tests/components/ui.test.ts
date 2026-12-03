@@ -112,7 +112,7 @@ test("catalog search form and category links retain URL filters", () => {
   );
   assert.match(
     categories,
-    /<span aria-current="page" class="[^"]*bg-indigo-600 text-white shadow-sm">jewelery<\/span>/,
+    /<span aria-current="page" class="[^"]*bg-indigo-600 text-white shadow-sm">Joias<\/span>/,
   );
   assert.match(
     categories,
@@ -122,5 +122,46 @@ test("catalog search form and category links retain URL filters", () => {
   assert.match(
     allCategories,
     /<span aria-current="page" class="[^"]*bg-indigo-600 text-white shadow-sm">Todos<\/span>/,
+  );
+});
+
+test("category filter translates known labels and preserves raw categories", () => {
+  const knownCategories = renderToStaticMarkup(
+    createElement(CategoryFilter, {
+      categories: [
+        "electronics",
+        "jewelery",
+        "men's clothing",
+        "women's clothing",
+      ],
+    }),
+  );
+  const normalizedCategory = renderToStaticMarkup(
+    createElement(CategoryFilter, {
+      categories: ["  ELECTRONICS ", "new category"],
+      selectedCategory: "  ELECTRONICS ",
+    }),
+  );
+  const rawCategoryHref = renderToStaticMarkup(
+    createElement(CategoryFilter, {
+      categories: ["  ELECTRONICS "],
+    }),
+  );
+
+  assert.match(knownCategories, />Eletrônicos</);
+  assert.match(knownCategories, />Joias</);
+  assert.match(knownCategories, />Moda Masculina</);
+  assert.match(knownCategories, />Moda Feminina</);
+  assert.match(
+    normalizedCategory,
+    /<span aria-current="page" class="[^"]*bg-indigo-600 text-white shadow-sm">Eletrônicos<\/span>/,
+  );
+  assert.match(
+    rawCategoryHref,
+    /href="\/\?category=%20%20ELECTRONICS%20"/,
+  );
+  assert.match(
+    normalizedCategory,
+    /href="\/\?category=new%20category">New category<\/a>/,
   );
 });
