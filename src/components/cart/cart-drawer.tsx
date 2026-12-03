@@ -2,11 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Drawer } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
 import { useCart } from "./cart-context";
 
 export function CartDrawer() {
+  const router = useRouter();
   const { items, isOpen, closeCart, addItem, removeItem, totalPrice, totalItems } =
     useCart();
 
@@ -32,7 +34,15 @@ export function CartDrawer() {
             <p className="mt-1 text-xs text-slate-500">
               Explore o catálogo e adicione itens para começar suas compras.
             </p>
-            <Button variant="secondary" size="sm" onClick={closeCart} className="mt-6">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                closeCart();
+                router.push("/");
+              }}
+              className="mt-6"
+            >
               Ver Produtos
             </Button>
           </div>
